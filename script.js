@@ -1,6 +1,12 @@
 const TOTAL_QUESTIONS = 2;
 const IDLE_RESET = 120000;     // ms of no taps before returning to the welcome screen
 
+// Progress bar: each question is worth 1/TOTAL_QUESTIONS of the bar.
+// Making a guess fills this share of that slice; Continue fills the rest.
+// Hovering (or pressing) an answer previews the guess jump in a faded "ghost" bar.
+const ANSWER_SHARE = 0.5;
+const ADVANCE_PAUSE = 850;   // ms to hold the result screen after Continue so the bar + counter can finish
+
 const CONTINUE_DELAY = 2000; //ms before Continue button unlocks. Here as a fallback.
 
 const SKIP_COOLDOWN = 2500;  // ms the Skip button stays locked after a question is skipped (stops rapid-fire skipping)
@@ -143,14 +149,79 @@ function pickQuestions(){
     return shuffle(picked).map(randomizeOptions);
 }
 
-function updateProgress(){
-    const percentage = (currentQuestion / TOTAL_QUESTIONS) * 100;
-    document.getElementById("progressFill").style.width = percentage + "%";
+// ---- Progress bar -------------------------------------------------------
+const progressEl    = document.querySelector(".progress");
+const progressFill  = document.getElementById("progressFill");
+const progressGhost = document.getElementById("progressGhost");
+const progressPct   = document.getElementById("progressPct");
+const reduceMotion  = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Counts the percentage label up (or down) in step with the bar's animation
+let shownPct = 0, pctFrame = null;
+function countTo(target){
+    cancelAnimationFrame(pctFrame);
+    const from = shownPct, dur = reduceMotion ? 0 : 600, t0 = performance.now();
+    function tick(now){
+        const t = dur ? Math.min(1, (now - t0) / dur) : 1;
+        shownPct = from + (target - from) * (1 - Math.pow(1 - t, 3));   // ease-out
+        progressPct.textContent = Math.round(shownPct) + "%";
+        if(t < 1) pctFrame = requestAnimationFrame(tick);
+    }
+    pctFrame = requestAnimationFrame(tick);
 }
+
+function pctFor(questionsDone){
+    return Math.min(100, (questionsDone / TOTAL_QUESTIONS) * 100);
+}
+
+// Sets the real bar. bump = true adds a little "pop" when it moves forward.
+function setProgress(pct, bump = false){
+    clearPreview();
+    const moved = pct > (parseFloat(progressFill.style.width) || 0);
+    progressFill.style.width = pct + "%";
+    progressEl.setAttribute("aria-valuenow", Math.round(pct));
+    countTo(pct);
+    if(bump && moved){
+        progressEl.classList.remove("bump");
+        void progressEl.offsetWidth;          // restart the animation
+        progressEl.classList.add("bump");
+    }
+}
+
+// Where the bar will be after the current question is answered
+function answeredPct(){
+    return pctFor(currentQuestion + ANSWER_SHARE);
+}
+
+// Faded "ghost" bar: shows the jump that answering would make
+function showPreview(){
+    if(locked || !document.querySelector(".answer-btn")) return;
+    progressGhost.style.width = answeredPct() + "%";
+    progressGhost.classList.add("active");
+}
+
+function clearPreview(){
+    progressGhost.classList.remove("active");
+    progressGhost.style.width = progressFill.style.width || "0%";
+}
+
+function updateProgress(){
+    // Start of a question: everything before it is complete
+    setProgress(pctFor(currentQuestion), currentQuestion > 0);
+}
+
+// Preview on hover, keyboard focus, and touch press (event delegation, since content re-renders)
+const isAnswerBtn = e => e.target.closest && e.target.closest(".answer-btn");
+content.addEventListener("mouseover",  e => { if(isAnswerBtn(e)) showPreview(); });
+content.addEventListener("mouseout",   e => { if(isAnswerBtn(e) && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest(".answer-btn"))) clearPreview(); });
+content.addEventListener("focusin",    e => { if(isAnswerBtn(e) && e.target.matches(":focus-visible")) showPreview(); });
+content.addEventListener("focusout",   e => { if(isAnswerBtn(e)) clearPreview(); });
+content.addEventListener("touchstart", e => { if(isAnswerBtn(e)) showPreview(); }, { passive: true });
+["touchend","touchcancel"].forEach(t => content.addEventListener(t, clearPreview, { passive: true }));
 
 function showWelcome(){
 
-    document.getElementById("progressFill").style.width = "0%";
+    setProgress(0);
 
     content.innerHTML = `
         <div class="completion">
@@ -240,6 +311,8 @@ function answer(choice){
         correct: aligned
     });
     
+    setProgress(answeredPct(), true);   // guess made: bar steps forward
+
     const delay = Math.min(4000, Math.max(2000, 1500 + q.explanation.length * 12));
 
     content.innerHTML = `
@@ -323,7 +396,7 @@ function showComplete(){
 
     track("complete");
     const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    document.getElementById("progressFill").style.width = "100%";
+    setProgress(100, true);
     window.scrollTo(0, 0);
 
         content.innerHTML = `
@@ -428,7 +501,7 @@ function setupAccordions(){
 
 function showAnswers(){
 
-    document.getElementById("progressFill").style.width = "100%";
+    setProgress(100, true);
     window.scrollTo(0, 0);
 
     const navButtons = `
@@ -484,18 +557,26 @@ function showAnswers(){
     setupAccordions();
 }
 
+let advancing = false;
+
 function nextQuestion(){
 
+    if(advancing) return;          // ignore extra taps during the pause
+    advancing = true;
+
     currentQuestion++;
+    const finished = currentQuestion >= TOTAL_QUESTIONS;
 
-    if(currentQuestion >= TOTAL_QUESTIONS){
+    // Bar and counter animate now; the next screen waits for them to finish
+    content.classList.add("advancing");
+    setProgress(pctFor(currentQuestion), true);
 
-        showComplete();
-
-        return;
-    }
-
-    loadQuestion();
+    setTimeout(() => {
+        advancing = false;
+        content.classList.remove("advancing");
+        if(finished) showComplete();
+        else loadQuestion();
+    }, reduceMotion ? 0 : ADVANCE_PAUSE);
 }
 
 let idleTimer;
