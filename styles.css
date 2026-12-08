@@ -33,19 +33,87 @@ h1,h2{
 }
 
 .progress{
+    position:relative;
     width:100%;
     height:10px;
     background:#e7e7e7;
     border-radius:999px;
     overflow:hidden;
+}
+
+.progress-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
     margin-bottom:30px;
+}
+
+.progress-row .progress{
+    flex:1;
+}
+
+.progress-pct{
+    flex:0 0 3.2em;
+    text-align:right;
+    font-size:.9rem;
+    font-weight:700;
+    color:#475569;
+    font-variant-numeric:tabular-nums;
+}
+
+/* Result screen holds still (slightly dimmed) while the bar finishes after Continue */
+#content.advancing{
+    opacity:.55;
+    pointer-events:none;
+    transition:opacity .3s ease;
 }
 
 .progress-fill{
     height:100%;
     background:linear-gradient(90deg, #00c6ff, #22c55e);
     width:0%;
-    transition:width .5s ease;
+    position:relative;
+    z-index:1;
+    /* slight overshoot makes each step feel springy */
+    transition:width .6s cubic-bezier(.2,1.25,.4,1);
+}
+
+/* Faded preview of the next jump (shown while hovering/pressing an answer) */
+.progress-ghost{
+    position:absolute;
+    top:0;
+    left:0;
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg, #00c6ff, #22c55e);
+    opacity:0;
+    transition:width .35s cubic-bezier(.2,.9,.3,1), opacity .2s ease;
+}
+
+.progress-ghost.active{
+    opacity:.35;
+    animation:ghostPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes ghostPulse{
+    50%{ opacity:.55; }
+}
+
+/* Small pop each time the bar moves forward */
+.progress.bump{
+    animation:barBump .45s ease;
+}
+
+@keyframes barBump{
+    30%{ transform:scaleY(1.5); filter:brightness(1.15); }
+    100%{ transform:scaleY(1); filter:none; }
+}
+
+@media (prefers-reduced-motion:reduce){
+    .progress-fill,
+    .progress-ghost{ transition:none; }
+    .progress-ghost.active,
+    .progress.bump{ animation:none; }
 }
 
 .question{

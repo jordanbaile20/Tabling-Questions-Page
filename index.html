@@ -13,8 +13,12 @@
 
 <div class="card">
 
-    <div class="progress">
-        <div id="progressFill" class="progress-fill"></div>
+    <div class="progress-row">
+        <div class="progress" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="progressGhost" class="progress-ghost"></div>
+            <div id="progressFill" class="progress-fill"></div>
+        </div>
+        <span id="progressPct" class="progress-pct" aria-hidden="true">0%</span>
     </div>
 
     <div id="content"></div>
