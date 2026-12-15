@@ -18,6 +18,8 @@ function toggleHint(){
     const opening = box.hidden;
     box.hidden = !opening;
     btn.setAttribute("aria-expanded", opening);
+    const lbl = document.getElementById("hintLabel");
+    if(lbl) lbl.textContent = opening ? "Hide hint" : "Need a hint?";
     if(opening) track("hint", { question: chosenQuestions[currentQuestion].question });
 }
 

@@ -5,12 +5,13 @@
 body{
     margin:0;
     min-height:100vh;
+    min-height:100dvh;
     font-family:"Segoe UI", system-ui, sans-serif;
     background:linear-gradient(135deg, #2575fc 0%, #00c6ff 50%, #6a11cb 100%);
     display:flex;
     justify-content:center;
     align-items:center;
-    padding:20px;
+    padding:20px 20px calc(84px + env(safe-area-inset-bottom, 0px));
 }
 
 .card{
@@ -110,6 +111,7 @@ h1,h2{
 }
 
 @media (prefers-reduced-motion:reduce){
+    .card{ animation:none; }
     .progress-fill,
     .progress-ghost{ transition:none; }
     .progress-ghost.active,
@@ -278,77 +280,10 @@ h1,h2{
     text-align:center;
 }
 
-.badge{
-    display:inline-block;
-    background:#ecfdf3;
-    color:#166534;
-    padding:10px 18px;
-    border-radius:999px;
-    font-weight:bold;
-    margin-bottom:20px;
-}
-
-.big-emoji{
-    font-size:4rem;
-    margin-bottom:10px;
-}
-
 .logo{
     max-width:320px;
     width:100%;
     margin-bottom:20px;
-}
-
-.welcome-box{
-    background:#eef6ff;
-    padding:20px;
-    border-radius:16px;
-    margin:20px 0;
-    color:#444;
-    line-height:1.7;
-    text-align:left;
-}
-
-.brand-988,
-.brand-211{
-    color:white;
-    border-radius:16px;
-    padding:20px 24px;
-    text-align:left;
-}
-
-.brand-988{
-    background:#005EB8;
-}
-
-.brand-211{
-    background:#F58220;
-}
-
-.brand-head{
-    display:flex;
-    align-items:baseline;
-    gap:12px;
-    margin:0 0 8px;
-}
-
-.brand-number{
-    font-size:2rem;
-    font-weight:800;
-    line-height:1;
-}
-
-.brand-name{
-    font-size:1rem;
-    font-weight:600;
-    opacity:.95;
-}
-
-.brand-text{
-    margin:0;
-    font-size:.95rem;
-    line-height:1.5;
-    opacity:.92;
 }
 
 .welcome-meta{
@@ -356,14 +291,6 @@ h1,h2{
     font-size:.95rem;
     margin:24px 0 0;
 }
-
-.info-cards{
-    display:flex;
-    flex-direction:column;
-    gap:15px;
-    margin-top:20px;
-}
-
 
 .btn-row{
     display:flex;
@@ -512,12 +439,6 @@ h1,h2{
         opacity:1;
         transform:translateY(0);
     }
-}
-
-.stamp{
-    color:#6b7280;
-    font-size:.95rem;
-    margin:0 0 4px;
 }
 
 .card.dragging{
@@ -748,10 +669,6 @@ h1,h2{
 
 @media (max-width:600px){
 
-    .resource-grid{
-        grid-template-columns:1fr;
-    }
-
     .completion-time{
         font-size:1.75rem;
     }
@@ -765,7 +682,8 @@ h1,h2{
     display:inline-flex;
     align-items:center;
     gap:8px;
-    margin:-14px 0 16px;
+    margin:-14px 0 4px;
+    min-height:44px;
     padding:4px 0;
     border:none;
     background:none;
@@ -843,4 +761,91 @@ h1,h2{
 .card:has(.completion-screen){
     align-self:flex-start;
     margin-top:4vh;
+}
+
+/* ==========================================
+   Help bar, quick actions, mobile polish
+   ========================================== */
+
+.progress-row[hidden]{ display:none; }
+
+[data-focus]:focus{ outline:none; }
+
+h1.q-count{
+    font-size:1rem;
+    font-weight:600;
+    margin-bottom:16px;
+}
+
+.welcome-note{
+    color:#6b7280;
+    font-size:.85rem;
+    margin:6px 0 0;
+}
+
+.helpbar{
+    position:fixed;
+    left:0;
+    right:0;
+    bottom:0;
+    z-index:40;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    padding:8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    background:rgba(255,255,255,.97);
+    border-top:1px solid #d6dde8;
+    font-size:.95rem;
+    font-weight:600;
+    color:#1f2937;
+}
+
+.helpbar a,
+.qa{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:40px;
+    padding:0 16px;
+    border-radius:999px;
+    background:#005EB8;
+    color:white;
+    font-weight:700;
+    text-decoration:none;
+}
+
+.helpbar a:focus-visible,
+.qa:focus-visible{
+    outline:3px solid #2563eb;
+    outline-offset:2px;
+}
+
+.quick-actions{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(96px, 1fr));
+    gap:10px;
+    margin-bottom:12px;
+}
+
+.qa{
+    min-height:52px;
+    border-radius:14px;
+}
+
+.qa-211{
+    background:#FFBA00;
+    color:#1f2937;
+}
+
+.completion-ago{
+    margin:4px 0 0;
+    color:#006400;
+    font-size:.95rem;
+    font-variant-numeric:tabular-nums;
+}
+
+@media (max-width:480px){
+    body{ padding:12px 12px calc(76px + env(safe-area-inset-bottom, 0px)); }
+    .card{ padding:20px; border-radius:20px; }
 }
