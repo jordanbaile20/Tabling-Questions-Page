@@ -7,7 +7,6 @@ const IDLE_RESET = 120000;     // ms of no taps before returning to the welcome 
 const ANSWER_SHARE = 0.5;
 const ADVANCE_PAUSE = 850;   // ms to hold the result screen after Continue so the bar + counter can finish
 
-const CONTINUE_DELAY = 2000; //ms before Continue button unlocks. Here as a fallback.
 
 const SKIP_COOLDOWN = 2500;  // ms the Skip button stays locked after a question is skipped (stops rapid-fire skipping)
 let skipTimer = null;
@@ -15,8 +14,13 @@ let skipTimer = null;
 const TRACK_URL = "https://script.google.com/macros/s/AKfycby7LzPqfeq_RciwbWbRbim4NeLljaD0KUEaQ67QikYIZ-B03YQ21ac1S_JBCfvwi7km/exec";
 let playId = null;
 
+const PARAMS = new URLSearchParams(location.search);
+const KIOSK = PARAMS.has("kiosk");            // ?kiosk = shared table tablet: resets itself when idle
+const EVENT_TAG = PARAMS.get("e") || "";      // ?e=armory-dec labels which event a play came from
+const NO_TRACK = PARAMS.has("notrack") || ["localhost","127.0.0.1",""].includes(location.hostname);
+
 function track(event, data = {}){
-    if(!TRACK_URL) return;
+    if(!TRACK_URL || NO_TRACK) return;
     try{
         fetch(TRACK_URL, {
             method: "POST",
@@ -27,7 +31,8 @@ function track(event, data = {}){
                 time: new Date().toISOString(),
                 playId,
                 event,
-                ...data
+                ...data,
+                ...(EVENT_TAG ? { tag: EVENT_TAG } : {})
             })
         });
     }catch(e){ /* never let tracking break the quiz */ }
@@ -37,6 +42,48 @@ const content = document.getElementById("content");
 let chosenQuestions = [];
 let currentQuestion = 0;
 let locked = false;
+
+// ---- Helpers ------------------------------------------------------------
+const seen = new Set();   // questions already shown this visit (no repeats across "Try again" or Skip)
+function freshFrom(topic, exclude = []){
+    const pool = questions.filter(q => q.topic === topic && !exclude.includes(q.question));
+    const fresh = pool.filter(q => !seen.has(q.question));
+    if(fresh.length) return fresh;
+    pool.forEach(q => seen.delete(q.question));   // topic exhausted: start over
+    return pool;
+}
+
+// The finished ticket survives a reload (this tab only) until "Try again"
+const STORE_KEY = "wdyt-complete";
+function readCompletion(){ try{ const r = JSON.parse(sessionStorage.getItem(STORE_KEY)); return r && r.ts ? r : null; }catch(e){ return null; } }
+function saveCompletion(r){ try{ sessionStorage.setItem(STORE_KEY, JSON.stringify(r)); }catch(e){} }
+function clearCompletion(){ try{ sessionStorage.removeItem(STORE_KEY); }catch(e){} }
+
+// Live "finished 0:42 ago" counter: a screenshot can't tick
+let agoTimer = null;
+function stopAgoClock(){ clearInterval(agoTimer); }
+function startAgoClock(ts){
+    stopAgoClock();
+    const el = document.getElementById("completionAgo");
+    if(!el) return;
+    const p = n => String(n).padStart(2, "0");
+    const tick = () => {
+        if(!document.body.contains(el)) return stopAgoClock();
+        const sec = Math.floor((Date.now() - ts) / 1000), h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
+        el.textContent = h ? `${h}:${p(m)}:${p(sec % 60)}` : `${m}:${p(sec % 60)}`;
+    };
+    tick();
+    agoTimer = setInterval(tick, 1000);
+}
+
+// After each screen change, move focus to the new heading so screen readers announce it
+let firstRender = true;
+function focusScreen(){
+    if(firstRender){ firstRender = false; return; }
+    const t = content.querySelector("[data-focus]");
+    if(t){ t.setAttribute("tabindex", "-1"); t.focus({ preventScroll: true }); }
+}
+function showProgress(v){ document.querySelector(".progress-row").hidden = !v; }
 
 // ---- Links & resources (edit here) -------------------------------------
 const CONTACT_URL = "https://www.contactsyracuse.org/";
@@ -72,6 +119,15 @@ const RESOURCES = [
         color: "#582d89"
     }
 ].filter(r => r.url);   // a row with no URL yet is skipped
+
+// One-tap call/text buttons (shown at the top of the resources accordion)
+function quickActionsHTML(){
+    return `<div class="quick-actions">
+        <a class="qa qa-988" href="tel:988">Call 988</a>
+        <a class="qa qa-988" href="sms:988">Text 988</a>
+        <a class="qa qa-211" href="tel:211">Call 211</a>
+    </div>`;
+}
 
 function resourceListHTML(){
     return RESOURCES.map(r => `
@@ -134,18 +190,15 @@ function shuffle(arr){
 }
 
 function pickQuestions(){
-    // One question from each topic first (guarantees the mix),
+    // One question from each topic first (guarantees the mix), preferring ones not seen yet,
     // then fill any remaining slots from the rest of the pool.
     const topics = shuffle([...new Set(questions.map(q => q.topic))]);
     const picked = [];
-    topics.forEach(t => {
-        if(picked.length < TOTAL_QUESTIONS){
-            picked.push(shuffle(questions.filter(q => q.topic === t))[0]);
-        }
-    });
+    topics.slice(0, TOTAL_QUESTIONS).forEach(t => picked.push(shuffle(freshFrom(t))[0]));
     shuffle(questions.filter(q => !picked.includes(q)))
         .slice(0, TOTAL_QUESTIONS - picked.length)
         .forEach(q => picked.push(q));
+    picked.forEach(q => seen.add(q.question));
     return shuffle(picked).map(randomizeOptions);
 }
 
@@ -221,6 +274,9 @@ content.addEventListener("touchstart", e => { if(isAnswerBtn(e)) showPreview(); 
 
 function showWelcome(){
 
+    stopAgoClock();
+    clearCompletion();
+    showProgress(false);
     setProgress(0);
 
     content.innerHTML = `
@@ -228,7 +284,7 @@ function showWelcome(){
 
             ${logoHTML}
 
-            <h1>What Do You Think?</h1>
+            <h1 data-focus>What Do You Think?</h1>
 
             <p class="subtitle" style="margin-bottom:0;">
                 See how your instincts compare to what researchers have found
@@ -241,12 +297,15 @@ function showWelcome(){
             <p class="welcome-meta">
                 ${TOTAL_QUESTIONS} quick questions · under a minute
             </p>
+            <p class="welcome-note">No names collected. Quiz responses and interactions are tracked anonymously.</p>
 
         </div>
     `;
+    focusScreen();
 }
 
 function startChallenge(){
+    clearCompletion();
     currentQuestion = 0;
     playId = Math.random().toString(36).slice(2,10);
     chosenQuestions = pickQuestions();
@@ -257,17 +316,15 @@ function startChallenge(){
 function loadQuestion(cooldown = false){
 
     locked = false;
+    showProgress(true);
+    window.scrollTo(0, 0);
     updateProgress();
     clearTimeout(skipTimer);
 
     const q = chosenQuestions[currentQuestion];
 
     content.innerHTML = `
-        <h1>What Do You Think?</h1>
-
-        <p class="subtitle">
-            Question ${currentQuestion + 1} of ${TOTAL_QUESTIONS}
-        </p>
+        <h1 class="subtitle q-count" data-focus>Question ${currentQuestion + 1} of ${TOTAL_QUESTIONS}</h1>
 
         <div class="question">
             ${withTerms(q.question)}
@@ -275,7 +332,7 @@ function loadQuestion(cooldown = false){
 
         ${q.hint ? `
         <button class="hint-btn" id="hintBtn" aria-expanded="false" aria-controls="hintBox" onclick="toggleHint()">
-            <span class="hint-icon" aria-hidden="true">?</span> Need a hint?
+            <span class="hint-icon" aria-hidden="true">?</span> <span id="hintLabel">Need a hint?</span>
         </button>
         <div class="hint-box" id="hintBox" hidden>${q.hint}</div>` : ""}
 
@@ -297,6 +354,7 @@ function loadQuestion(cooldown = false){
             <span class="timed-label">Skip this question</span>
         </button>
     `;
+    focusScreen();
 }
 
 function answer(choice){
@@ -311,12 +369,13 @@ function answer(choice){
         correct: aligned
     });
     
+    window.scrollTo(0, 0);
     setProgress(answeredPct(), true);   // guess made: bar steps forward
 
     const delay = Math.min(4000, Math.max(2000, 1500 + q.explanation.length * 12));
 
     content.innerHTML = `
-        <h2 class="result-heading ${aligned ? "match" : "differ"}">
+        <h2 data-focus class="result-heading ${aligned ? "match" : "differ"}">
             <span class="result-icon" aria-hidden="true">${aligned ? "✓" : "✗"}</span>
             ${aligned ? "Your prediction matched the research" : "The research suggests something different"}
         </h2>
@@ -359,15 +418,14 @@ function answer(choice){
             btn.classList.add("ready");
         }
     }, delay);
+    focusScreen();
 }
 
 function skipQuestion(){
 
     const usedQuestions = chosenQuestions.map(q=> q.question);
 
-    const available = questions
-        .filter(q => !usedQuestions.includes(q.question)
-                  && q.topic === chosenQuestions[currentQuestion].topic);
+    const available = freshFrom(chosenQuestions[currentQuestion].topic, usedQuestions);
 
     if(available.length === 0){
         return;
@@ -380,6 +438,7 @@ function skipQuestion(){
     track("skip", { question: chosenQuestions[currentQuestion].question });
     
     chosenQuestions[currentQuestion] = replacement;
+    seen.add(replacement.question);
 
     loadQuestion(true);
 
@@ -394,8 +453,14 @@ function skipQuestion(){
 
 function showComplete(){
 
-    track("complete");
-    const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    let done = readCompletion();
+    if(!done){
+        done = { ts: Date.now() };
+        saveCompletion(done);
+        track("complete");
+    }
+    const time = new Date(done.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+    showProgress(true);
     setProgress(100, true);
     window.scrollTo(0, 0);
 
@@ -408,7 +473,7 @@ function showComplete(){
 
     <div class="success-card">
 
-        <div class="success-header">
+        <div class="success-header" data-focus>
             ✅ <span>Challenge Complete</span>
         </div>
 
@@ -420,6 +485,8 @@ function showComplete(){
             ${time}
         </div>
 
+        <p class="completion-ago" aria-hidden="true">Finished <span id="completionAgo"></span> ago</p>
+
     </div>
 
 <details class="answer-item resource-box">
@@ -429,6 +496,7 @@ function showComplete(){
     </summary>
 
     <div class="answer-content">
+        ${quickActionsHTML()}
         <div class="resource-list">
             ${resourceListHTML()}
         </div>
@@ -457,6 +525,8 @@ function showComplete(){
 </div>
 `; 
     setupAccordions();
+    startAgoClock(done.ts);
+    focusScreen();
 }
 
 function setupAccordions(){
@@ -501,6 +571,8 @@ function setupAccordions(){
 
 function showAnswers(){
 
+    stopAgoClock();
+    showProgress(true);
     setProgress(100, true);
     window.scrollTo(0, 0);
 
@@ -540,7 +612,7 @@ function showAnswers(){
 `).join("");
 
     content.innerHTML = `
-        <h1>All Questions &amp; Answers</h1>
+        <h1 data-focus>All Questions &amp; Answers</h1>
 
         <p class="answers-intro">
             ✓ matches the research. ✗ does not.
@@ -555,6 +627,7 @@ function showAnswers(){
         ${navButtons}
     `;
     setupAccordions();
+    focusScreen();
 }
 
 let advancing = false;
@@ -582,6 +655,7 @@ function nextQuestion(){
 let idleTimer;
 function resetIdle(){
     clearTimeout(idleTimer);
+    if(!KIOSK) return;   // on visitors' own phones, never wipe their progress or prize screen
     idleTimer = setTimeout(() => {
         if(!document.querySelector(".welcome-meta")){
             // logs which question they stopped on, or "(after quiz)" on the results/answers screens
@@ -593,4 +667,10 @@ function resetIdle(){
 }
 ["click","touchstart","keydown"].forEach(e => document.addEventListener(e, resetIdle, { passive: true }));
 resetIdle();
-showWelcome();
+const savedDone = readCompletion();
+if(savedDone && Date.now() - savedDone.ts < 8 * 3600 * 1000){
+    currentQuestion = TOTAL_QUESTIONS;
+    showComplete();
+} else {
+    showWelcome();
+}

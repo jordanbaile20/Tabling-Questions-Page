@@ -9,7 +9,8 @@ Built for Contact Community Services.
 - Two random questions per play (at least one 988/211 question and one research-concept question), with shuffled answer order and no repeats
 - "Skip this question" button to swap a question (locks briefly after each skip so it can't be tapped repeatedly)
 - Short research-based explanation after each answer
-- Completion screen with 988 and 211 information
+- Completion screen with a live "finished 0:42 ago" counter, one-tap Call/Text buttons, and a resources accordion (the ticket survives a reload until "Try again")
+- A slim "Need help now? Call 988 / Text 988" bar on every screen
 - "All Questions & Answers" accordion showing the correct (✓) and incorrect (✗) option for every question
 
 ## Files
@@ -20,7 +21,8 @@ Built for Contact Community Services.
 - `help.js`: definition bubbles for `[[terms]]` and the "Need a hint?" toggle
 - `script.js`: settings and quiz flow
 - `drag.js`: touch drag effect (card follows your finger and springs back); delete it and its `<script>` tag in `index.html` to remove it
-- `ContactLogo-Final.png`: logo (hidden if missing)
+- `ContactLogo-Final.png`: logo (hidden if missing; resized to 960px wide)
+- `favicon.png`, `apple-touch-icon.png`: icons
 
 ## Running locally
 
@@ -50,9 +52,19 @@ Every question needs a `topic`. "Skip this question" swaps in a question of the 
 ## Settings (top of `script.js`)
 
 - `TOTAL_QUESTIONS`: questions per play
-- `IDLE_RESET`: ms of inactivity before returning to the welcome screen
+- `IDLE_RESET`: ms of inactivity before returning to the welcome screen (only active with `?kiosk`)
 - `SKIP_COOLDOWN`: ms the Skip button stays locked after a skip
 - The completion screen shows a completion time so staff can tell it's fresh. Prizes are for participation, not correct answers.
+
+## URL options
+
+- `?e=armory-dec`: labels every tracked event with a `tag`, so one sheet can compare events (use a different QR code per event)
+- `?kiosk`: for a shared table tablet; resets to the welcome screen after `IDLE_RESET`. Visitors' own phones never auto-reset
+- `?notrack`: turns tracking off (also off automatically on localhost/file://)
+
+## Tracking notes
+
+The Apps Script endpoint receives `time, playId, event, ...data` and, when `?e=` is used, a trailing `tag`. Check your script reads fields by key, not position. Wrap the sheet write in `LockService.getScriptLock()` so many phones at once don't collide, and log nothing identifying (the welcome screen promises anonymity).
 
 ## Notes
 

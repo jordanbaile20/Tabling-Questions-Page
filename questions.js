@@ -34,7 +34,7 @@ const questions = [
         "No"
     ],
     correct: 0,
-    topic: "suicide",
+    topic: "concept",
     hint: "Think about whether avoiding the topic makes it easier to get help.",
     explanation: "Asking directly about suicide does not increase risk and can open the door to [[support]]. <strong>Starting the conversation can help.</strong>"
 },
@@ -106,7 +106,7 @@ const questions = [
         "\"You have so much to live for.\""
     ],
     correct: 0,
-    topic: "suicide",
+    topic: "concept",
     hint: "Think about feeling heard versus being persuaded.",
     explanation: "[[Listening]] shows you take their pain seriously. <strong>Feeling heard matters.</strong>"
 },
@@ -118,7 +118,7 @@ const questions = [
         "Not something to worry about"
     ],
     correct: 0,
-    topic: "suicide",
+    topic: "concept",
     hint: "Think about how difficult this topic can be to bring up.",
     explanation: "Talking about suicide can signal serious [[distress]] and should <strong>always be taken seriously.</strong>"
 },
@@ -130,7 +130,7 @@ const questions = [
         "A different method is used"
     ],
     correct: 0,
-    topic: "suicide",
+    topic: "concept",
     hint: "Think about how long the most intense moments usually last.",
     explanation: "Making [[lethal means]] harder to access can reduce risk during a [[crisis]]. <strong>Time can save lives.</strong>"
 },
@@ -142,7 +142,7 @@ const questions = [
         "Facing many everyday problems"
     ],
     correct: 0,
-    topic: "suicide",
+    topic: "concept",
     hint: "Focus on how a person sees their future.",
     explanation: "Feeling trapped or experiencing [[hopelessness]] can signal elevated risk. <strong>Hopelessness is a key [[warning sign]].</strong>"
 },
@@ -154,7 +154,7 @@ const questions = [
         "They stay as strong"
     ],
     correct: 0,
-    topic: "suicide",
+    topic: "concept",
     hint: "Think about how emotions behave during difficult moments.",
     explanation: "The most intense feelings in a [[crisis]] often become less overwhelming. <strong>Crises are usually temporary.</strong>"
 },
@@ -166,7 +166,7 @@ const questions = [
         "Only if they ask for it"
     ],
     correct: 0,
-    topic: "suicide",
+    topic: "concept",
     hint: "Think about whether everyone asks for help when they're struggling.",
     explanation: "Connection and [[support]] can reduce risk, even when someone hasn't reached out themselves. <strong>Support still matters.</strong>"
 }

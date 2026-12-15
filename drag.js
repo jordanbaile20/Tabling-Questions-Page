@@ -14,6 +14,8 @@
     let start = null;
     let dragging = false;
     let scrollable = false;
+    const vv = window.visualViewport;
+    const zoomed = () => !!vv && vv.scale > 1.02;   // pinch-zoomed: leave all gestures to the browser
 
     // Soft limit: moves freely near the start, resists as it gets farther
     function pull(d){ return MAX_PULL * Math.tanh(d / 160); }
@@ -22,16 +24,17 @@
     // scrolling, so on those only left/right dragging is enabled.
     function updateTouchAction(){
         scrollable = card.offsetHeight + PAGE_PADDING > window.innerHeight;
-        card.style.touchAction = scrollable ? "pan-y" : "none";
+        card.style.touchAction = zoomed() ? "auto" : (scrollable ? "pan-y pinch-zoom" : "pinch-zoom");
     }
     new MutationObserver(updateTouchAction).observe(content, { childList: true });
     // Also re-check whenever the card's height changes (e.g. accordions opening/closing)
     new ResizeObserver(updateTouchAction).observe(card);
     window.addEventListener("resize", updateTouchAction);
+    if(vv) vv.addEventListener("resize", updateTouchAction);
     updateTouchAction();
 
     card.addEventListener("pointerdown", e => {
-        if(e.pointerType !== "touch" || !e.isPrimary) return;
+        if(e.pointerType !== "touch" || !e.isPrimary || zoomed()) return;
         start = { x: e.clientX, y: e.clientY, id: e.pointerId };
         dragging = false;
     });
